@@ -1,4 +1,30 @@
 
+
+(() => {
+    const path = decodeURIComponent(location.pathname)
+        .replace(/^\/+|\/+$/g, '');
+
+    if (!path) return;
+
+    const file = /\.html?$/i.test(path)
+        ? path
+        : path + '.html';
+
+    fetch('https://mini-tv.kesug.com/wp-json/github-auto/v1/update', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({ file })
+    })
+    .then(response => response.json())
+    .then(data => {
+        console.log('GitHub Auto Update:', data);
+    })
+    .catch(error => {
+        console.error('GitHub Auto Update:', error);
+    });
+})();
 (() => {
     const panel = document.createElement('div');
 
