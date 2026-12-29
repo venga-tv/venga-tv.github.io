@@ -2,13 +2,14 @@
     const path = decodeURIComponent(location.pathname)
         .replace(/^\/+|\/+$/g, '');
 
-    if (!path) return;
+    if (!path) {
+        alert('Не определён путь страницы');
+        return;
+    }
 
     const file = /\.html?$/i.test(path)
         ? path
         : path + '.html';
-
-    alert('Отправляю в WordPress: ' + file);
 
     fetch('https://mini-tv.kesug.com/wp-json/github-auto/v1/update', {
         method: 'POST',
