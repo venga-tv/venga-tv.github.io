@@ -1,0 +1,112 @@
+
+name: GitHub Date Task
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: 'HTML file to update'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  update-dates:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Update HTML dates
+        env:
+          HTML_FILE: ${{ inputs.file }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          filename = os.environ["HTML_FILE"].strip()
+
+          path = Path(filename)
+
+          if path.is_absolute() or ".." in path.parts:
+              raise SystemExit("Invalid file path")
+
+          if not path.is_file() or path.suffix.lower() not in (".html", ".htm"):
+              raise SystemExit(f"HTML file not found: {filename}")
+
+          now = datetime.now(ZoneInfo("Europe/Kyiv"))
+
+          upload_date = now.isoformat(timespec="seconds")
+          start_date = upload_date
+          end_date = now.replace(
+              hour=23, minute=59, second=55, microsecond=0
+          ).isoformat(timespec="seconds")
+
+          values = {
+              "uploadDate": upload_date,
+              "startDate": start_date,
+              "endDate": end_date,
+          }
+
+          content = path.read_text(encoding="utf-8")
+
+          def update_json_ld(match):
+              opening, json_text, closing = match.groups()
+
+              for key, value in values.items():
+                  pattern = r'("' + re.escape(key) + r'"\s*:\s*")[^"]*(")'
+                  json_text = re.sub(
+                      pattern,
+                      lambda m: m.group(1) + value + m.group(2),
+                      json_text
+                  )
+
+              return opening + json_text + closing
+
+          pattern = (
+              r'(<script\b[^>]*type\s*=\s*["\']application/ld\+json["\'][^>]*>)'
+              r'(.*?)'
+              r'(</script\s*>)'
+          )
+
+          updated = re.sub(
+              pattern,
+              update_json_ld,
+              content,
+              flags=re.IGNORECASE | re.DOTALL
+          )
+
+          if updated == content:
+              raise SystemExit("No matching JSON-LD dates found or no changes")
+
+          path.write_text(updated, encoding="utf-8")
+
+          print("Updated file:", filename)
+          print("uploadDate:", upload_date)
+          print("startDate:", start_date)
+          print("endDate:", end_date)
+          PY
+
+      - name: Save changes to GitHub
+        env:
+          HTML_FILE: ${{ inputs.file }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -- "$HTML_FILE"
+
+          git commit -m "Update HTML dates"
+          git push
