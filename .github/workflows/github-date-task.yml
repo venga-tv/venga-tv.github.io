@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   update-dates:
@@ -19,6 +20,8 @@ jobs:
     steps:
       - name: Download repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -37,27 +40,32 @@ jobs:
           from zoneinfo import ZoneInfo
 
           filename = os.environ["HTML_FILE"].strip()
-
           path = Path(filename)
 
           if path.is_absolute() or ".." in path.parts:
               raise SystemExit("Invalid file path")
 
-          if not path.is_file() or path.suffix.lower() not in (".html", ".htm"):
-              raise SystemExit(f"HTML file not found: {filename}")
+          if not path.is_file():
+              raise SystemExit(f"File not found: {filename}")
+
+          if path.suffix.lower() not in (".html", ".htm"):
+              raise SystemExit("File must be HTML")
 
           now = datetime.now(ZoneInfo("Europe/Kyiv"))
 
           upload_date = now.isoformat(timespec="seconds")
           start_date = upload_date
           end_date = now.replace(
-              hour=23, minute=59, second=55, microsecond=0
+              hour=23,
+              minute=59,
+              second=55,
+              microsecond=0
           ).isoformat(timespec="seconds")
 
           values = {
               "uploadDate": upload_date,
               "startDate": start_date,
-              "endDate": end_date,
+              "endDate": end_date
           }
 
           content = path.read_text(encoding="utf-8")
@@ -66,7 +74,11 @@ jobs:
               opening, json_text, closing = match.groups()
 
               for key, value in values.items():
-                  pattern = r'("' + re.escape(key) + r'"\s*:\s*")[^"]*(")'
+                  pattern = (
+                      r'("' + re.escape(key) +
+                      r'"\s*:\s*")[^"]*(")'
+                  )
+
                   json_text = re.sub(
                       pattern,
                       lambda m: m.group(1) + value + m.group(2),
@@ -89,11 +101,13 @@ jobs:
           )
 
           if updated == content:
-              raise SystemExit("No matching JSON-LD dates found or no changes")
+              raise SystemExit(
+                  "No JSON-LD date changes found"
+              )
 
           path.write_text(updated, encoding="utf-8")
 
-          print("Updated file:", filename)
+          print("File:", filename)
           print("uploadDate:", upload_date)
           print("startDate:", start_date)
           print("endDate:", end_date)
@@ -108,5 +122,10 @@ jobs:
 
           git add -- "$HTML_FILE"
 
+          git diff --cached --quiet && {
+            echo "No changes to commit"
+            exit 0
+          }
+
           git commit -m "Update HTML dates"
-          git push
+          git push origin main
