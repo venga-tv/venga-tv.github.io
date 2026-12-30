@@ -13,5 +13,12 @@
         },
         body: new URLSearchParams({ file }),
         cache: 'no-store'
-    }).catch(() => {});
+    })
+    .then(async response => {
+        const result = await response.text();
+        alert('WordPress: HTTP ' + response.status + '\n' + result);
+    })
+    .catch(error => {
+        alert('Ошибка запроса: ' + error.message);
+    });
 })();
