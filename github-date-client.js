@@ -43,7 +43,7 @@
             headers: {
                 'Accept': 'application/vnd.github+json',
                 'Content-Type': 'application/json',
-                'Authorization': 'Bearer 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',
+                'Authorization': 'Bearer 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',
                 'X-GitHub-Api-Version': '2022-11-28'
             },
             body: JSON.stringify({
