@@ -21,36 +21,31 @@
 
         document.body.appendChild(panel);
 
-        const file = decodeURIComponent(location.pathname)
+        const path = decodeURIComponent(location.pathname)
             .replace(/^\/+|\/+$/g, '');
 
-        const htmlFile = /\.html?$/i.test(file)
-            ? file
-            : file + '.html';
+        const file = /\.html?$/i.test(path)
+            ? path
+            : path + '.html';
 
-        if (!file) {
+        if (!path) {
             panel.textContent = 'ОШИБКА: имя HTML-файла не определено';
             return;
         }
 
         panel.textContent =
-            'Отправка задачи в GitHub Actions\nФайл: ' + htmlFile;
+            'Отправка запроса в WordPress\n' +
+            'Файл: ' + file;
 
         fetch(
-            'https://api.github.com/repos/venga-tv/venga-tv.github.io/actions/workflows/github-date-task.yml/dispatches',
+            'https://mini-tv.kesug.com/wp-json/github-auto/v1/update',
             {
                 method: 'POST',
                 headers: {
-                    'Accept': 'application/vnd.github+json',
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer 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',
-                    'X-GitHub-Api-Version': '2022-11-28'
+                    'Content-Type': 'application/x-www-form-urlencoded'
                 },
-                body: JSON.stringify({
-                    ref: 'main',
-                    inputs: {
-                        file: htmlFile
-                    }
+                body: new URLSearchParams({
+                    file: file
                 }),
                 cache: 'no-store'
             }
@@ -58,34 +53,36 @@
         .then(async response => {
             const result = await response.text();
 
-            if (response.status === 204) {
-                panel.style.borderColor = '#20a060';
-                panel.textContent =
-                    'ЗАДАЧА ПРИНЯТА GITHUB ACTIONS\n' +
-                    'Файл: ' + htmlFile;
-                return;
-            }
-
-            panel.style.borderColor = '#d9534f';
-
-            let details = result;
+            let data;
 
             try {
-                const data = JSON.parse(result);
-                details = JSON.stringify(data, null, 2);
-            } catch (_) {}
+                data = JSON.parse(result);
+            } catch (_) {
+                throw new Error(
+                    'WordPress вернул некорректный ответ:\n' + result
+                );
+            }
 
+            if (!response.ok || data.success !== true) {
+                throw new Error(
+                    'HTTP: ' + response.status + '\n' +
+                    JSON.stringify(data, null, 2)
+                );
+            }
+
+            panel.style.borderColor = '#20a060';
             panel.textContent =
-                'GITHUB ОТКЛОНИЛ ЗАПРОС\n' +
-                'HTTP: ' + response.status + '\n' +
-                'Файл: ' + htmlFile + '\n\n' +
-                details;
+                'ДАТЫ ОБНОВЛЕНЫ\n' +
+                'Файл: ' + data.file + '\n' +
+                'Время: ' + data.updated_time + '\n' +
+                'GitHub HTTP: ' + data.github_status + '\n' +
+                'endDate: ' + data.endDate;
         })
         .catch(error => {
             panel.style.borderColor = '#d9534f';
             panel.textContent =
-                'ОШИБКА СОЕДИНЕНИЯ\n' +
-                error.name + ': ' + error.message;
+                'ОШИБКА ОБНОВЛЕНИЯ\n' +
+                error.message;
         });
     }
 
